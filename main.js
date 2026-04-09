@@ -49,6 +49,7 @@ let handLandmarker;
 let webcamRunning = false;
 let lastVideoTime = -1;
 let currentTool = "draw";
+let rafId = null;
 
 // Hand style state
 let currentStyleId = "cyber";
@@ -63,6 +64,44 @@ const DRAW_COLOR = "#6b4cff";
 let isDragging = false;
 let pinchStartPos = null;
 let selectedStroke = null;
+
+// ─── Tracking Stabilization ────────────────────────────────────────────────
+// MediaPipe can briefly drop detections for 1–2 frames (motion blur, lighting).
+// We keep the last landmarks for a few frames and smooth positions to avoid
+// rapid present/absent flicker and jittery UI.
+const TRACKING = {
+    smoothing: 0.65,     // 0..1, higher = more smoothing (less jitter)
+    graceFrames: 6,      // tolerate this many missing frames
+};
+let smoothedLandmarks = null; // Array<hand<Array<{x,y,z}>>>
+let missingFrames = 0;
+
+function smoothLandmarks(prev, next, alpha) {
+    if (!prev || !next) return next;
+    const out = [];
+    const hands = Math.min(prev.length, next.length);
+    for (let h = 0; h < hands; h++) {
+        const pHand = prev[h];
+        const nHand = next[h];
+        if (!pHand || !nHand || pHand.length !== nHand.length) {
+            out.push(nHand);
+            continue;
+        }
+        const pts = [];
+        for (let i = 0; i < nHand.length; i++) {
+            const p = pHand[i];
+            const n = nHand[i];
+            pts.push({
+                x: p.x + (n.x - p.x) * (1 - alpha),
+                y: p.y + (n.y - p.y) * (1 - alpha),
+                z: (p.z ?? 0) + ((n.z ?? 0) - (p.z ?? 0)) * (1 - alpha),
+            });
+        }
+        out.push(pts);
+    }
+    // If number of hands changed, just take latest to avoid mismatched indexing.
+    return next.length === prev.length ? out : next;
+}
 
 // ─── Verlet String Simulation ──────────────────────────────────────────────
 // Each "wire" is an array of particles {x, y, oldX, oldY, pinned}
@@ -201,8 +240,10 @@ function enableCam() {
                 canvasElement.height = video.videoHeight;
                 statusDot.classList.add("ready");
                 statusText.innerText = "System Ready";
-                window.requestAnimationFrame(predictWebcam);
-            });
+                // Ensure we never run multiple render loops.
+                if (rafId != null) window.cancelAnimationFrame(rafId);
+                rafId = window.requestAnimationFrame(predictWebcam);
+            }, { once: true });
         }).catch(err => {
             statusText.innerText = "Camera access denied.";
             statusDot.style.background = "var(--danger)";
@@ -222,16 +263,25 @@ async function predictWebcam() {
         const results = handLandmarker.detectForVideo(video, performance.now());
 
         if (results.landmarks && results.landmarks.length > 0) {
-            processHandGestures(results.landmarks, results.handedness);
+            missingFrames = 0;
+            smoothedLandmarks = smoothLandmarks(smoothedLandmarks, results.landmarks, TRACKING.smoothing);
+            processHandGestures(smoothedLandmarks, results.handedness);
         } else {
-            stopCurrentStroke();
-            isDragging = false;
-            pinchStartPos = null;
+            missingFrames++;
+            // Use last known landmarks briefly to avoid rapid flicker.
+            if (smoothedLandmarks && missingFrames <= TRACKING.graceFrames) {
+                processHandGestures(smoothedLandmarks);
+            } else {
+                smoothedLandmarks = null;
+                stopCurrentStroke();
+                isDragging = false;
+                pinchStartPos = null;
+            }
         }
     }
 
     canvasCtx.restore();
-    window.requestAnimationFrame(predictWebcam);
+    rafId = window.requestAnimationFrame(predictWebcam);
 }
 
 // ─── Gesture Processing ────────────────────────────────────────────────────
