@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AR Hand Canvas</title>
+  <link rel="stylesheet" href="./style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <nav
+    style="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;align-items:center;gap:10px;padding:8px 20px;background:rgba(5,10,30,0.92);border-bottom:1px solid rgba(0,200,255,0.15);font-family:'Inter',sans-serif;font-size:0.8rem;">
+    <span
+      style="font-weight:700;background:linear-gradient(90deg,#00c8ff,#7b2fff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin-right:8px;">AR
+      Hand Flow</span>
+    <a href="/"
+      style="color:#00c8ff;text-decoration:none;padding:4px 10px;border:1px solid rgba(0,200,255,0.4);border-radius:6px;">✏️
+      Canvas</a>
+    <a href="/graph.html"
+      style="color:#aaa;text-decoration:none;padding:4px 10px;border:1px solid rgba(255,255,255,0.1);border-radius:6px;">🌐
+      Graph Explorer</a>
+  </nav>
+  <div id="app">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="output_canvas"></canvas>
+
+    <div class="ui-overlay">
+      <header class="header">
+        <h1>AR Hand Flow</h1>
+        <p>Gesture-based creation &amp; interaction</p>
+      </header>
+
+      <!-- Tool Selector -->
+      <div class="toolbar" id="toolbar">
+        <button class="tool-btn active" data-tool="draw" title="Draw with pinch">
+          <span class="icon">✏️</span> Draw
+        </button>
+        <button class="tool-btn" data-tool="connect" title="Connect fingertips with wires">
+          <span class="icon">🕸️</span> Connect
+        </button>
+        <button class="tool-btn" data-tool="move" title="Pinch to move objects">
+          <span class="icon">🖐️</span> Move
+        </button>
+        <button class="tool-btn" id="config-toggle-btn" title="String physics settings">
+          <span class="icon">⚙️</span> Config
+        </button>
+      </div>
+
+      <!-- Hand Style Selector -->
+      <div class="style-selector" id="style-selector">
+        <div class="style-label">Hand Style</div>
+        <button class="style-btn active" data-style="cyber" title="Cyber Wireframe">💠</button>
+        <button class="style-btn" data-style="strange" title="Doctor Strange Magic">🟠</button>
+        <button class="style-btn" data-style="neon" title="Neon Rainbow">🌈</button>
+        <button class="style-btn" data-style="ghost" title="Ghost Ethereal">👻</button>
+        <button class="style-btn" data-style="fire" title="Fire Lava">🔥</button>
+        <button class="style-btn" data-style="scan" title="Scan / Target Lock HUD">🎯</button>
+      </div>
+
+      <!-- Status bar -->
+      <div class="status-panel">
+        <div class="status-indicator">
+          <div class="dot" id="camera-status-dot"></div>
+          <span id="camera-status-text">Starting camera...</span>
+        </div>
+        <button id="clear-btn" class="action-btn">Clear Canvas</button>
+      </div>
+
+      <!-- String Physics Config Panel -->
+      <div class="config-panel" id="config-panel">
+        <h3>🧵 String Physics</h3>
+        <div class="config-item">
+          <label>Segments <span class="val" id="val-segments">20</span></label>
+          <input type="range" id="cfg-segments" min="5" max="50" value="20" />
+        </div>
+        <div class="config-item">
+          <label>Gravity <span class="val" id="val-gravity">0.5</span></label>
+          <input type="range" id="cfg-gravity" min="0" max="3" step="0.05" value="0.5" />
+        </div>
+        <div class="config-item">
+          <label>Damping <span class="val" id="val-damping">0.98</span></label>
+          <input type="range" id="cfg-damping" min="0.8" max="1.0" step="0.01" value="0.98" />
+        </div>
+        <div class="config-item">
+          <label>Stiffness <span class="val" id="val-stiffness">0.15</span></label>
+          <input type="range" id="cfg-stiffness" min="0.01" max="0.5" step="0.01" value="0.15" />
+        </div>
+        <div class="config-item">
+          <label>Natural Length <span class="val" id="val-restlen">30</span></label>
+          <input type="range" id="cfg-restlen" min="5" max="100" step="1" value="30" />
+        </div>
+        <div class="config-item">
+          <label>Thickness <span class="val" id="val-thickness">2</span></label>
+          <input type="range" id="cfg-thickness" min="0.5" max="8" step="0.5" value="2" />
+        </div>
+        <div class="config-item">
+          <label>Glow <span class="val" id="val-glow">15</span></label>
+          <input type="range" id="cfg-glow" min="0" max="40" step="1" value="15" />
+        </div>
+        <div class="config-item">
+          <label>Color</label>
+          <input type="color" id="cfg-color" value="#ff00ff" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+
+</html>

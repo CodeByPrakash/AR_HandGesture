@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Graph Explorer — AR Hand Flow</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #03050f;
+            --panel-bg: rgba(5, 10, 30, 0.85);
+            --border: rgba(0, 200, 255, 0.15);
+            --accent: #00c8ff;
+            --accent2: #7b2fff;
+            --success: #00ff9a;
+            --danger: #ff4455;
+            --text: #cde8ff;
+            --text-dim: #5080aa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', monospace;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top nav */
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 10px 24px;
+            background: rgba(5, 10, 30, 0.9);
+            border-bottom: 1px solid var(--border);
+            z-index: 100;
+            flex-shrink: 0;
+        }
+
+        .topbar .brand {
+            font-size: 1rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .topbar a {
+            font-size: 0.82rem;
+            color: var(--text-dim);
+            text-decoration: none;
+            padding: 5px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .topbar a:hover,
+        .topbar a.active {
+            color: var(--accent);
+            border-color: var(--accent);
+            background: rgba(0, 200, 255, 0.08);
+        }
+
+        .gesture-hint {
+            margin-left: auto;
+            display: flex;
+            gap: 16px;
+        }
+
+        .hint-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        .hint-item .icon {
+            font-size: 1rem;
+        }
+
+        .hint-item .label {
+            white-space: nowrap;
+        }
+
+        /* Main layout */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Graph panel */
+        #graph-panel {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(ellipse at center, rgba(0, 20, 50, 0.7) 0%, var(--bg) 100%);
+        }
+
+        #graph-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Camera panel */
+        #cam-panel {
+            width: 380px;
+            flex-shrink: 0;
+            position: relative;
+            background: rgba(5, 10, 30, 0.9);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cam-header {
+            padding: 12px 16px;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cam-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #555;
+        }
+
+        .cam-dot.ready {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        #cam-view {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        #webcam {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            opacity: 0.25;
+        }
+
+        #cam-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform: scaleX(-1);
+        }
+
+        /* Gesture live panel */
+        .gesture-status {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            font-size: 0.75rem;
+        }
+
+        .gesture-status .g-title {
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
+        }
+
+        .gesture-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .gesture-row .g-name {
+            color: var(--text-dim);
+        }
+
+        .gesture-row .g-val {
+            font-variant-numeric: tabular-nums;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .gesture-row .g-val.active {
+            color: var(--success);
+        }
+
+        /* Node editor sidebar */
+        .node-editor {
+            position: absolute;
+            left: 20px;
+            bottom: 20px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 16px;
+            min-width: 220px;
+            backdrop-filter: blur(12px);
+        }
+
+        .node-editor h4 {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+        }
+
+        .node-editor input {
+            width: 100%;
+            background: rgba(0, 200, 255, 0.06);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 0.82rem;
+            color: var(--text);
+            outline: none;
+            margin-bottom: 8px;
+        }
+
+        .node-editor input:focus {
+            border-color: var(--accent);
+        }
+
+        .node-editor .add-btn {
+            width: 100%;
+            padding: 7px;
+            background: rgba(0, 200, 255, 0.12);
+            border: 1px solid var(--accent);
+            border-radius: 7px;
+            color: var(--accent);
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .node-editor .add-btn:hover {
+            background: rgba(0, 200, 255, 0.25);
+        }
+
+        #selected-label {
+            font-size: 0.88rem;
+            color: var(--accent);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        /* ── Node Selection Popup ── */
+        #node-popup {
+            display: none;
+            position: absolute;
+            z-index: 200;
+            min-width: 270px;
+            background: rgba(4, 12, 36, 0.92);
+            border: 1px solid rgba(0, 200, 255, 0.35);
+            border-radius: 16px;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 0 30px rgba(0, 200, 255, 0.15), 0 20px 60px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+            animation: popupIn 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+            pointer-events: auto;
+        }
+
+        #node-popup.visible {
+            display: block;
+        }
+
+        @keyframes popupIn {
+            from {
+                opacity: 0;
+                transform: scale(0.88) translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .popup-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 13px 16px;
+            border-bottom: 1px solid rgba(0, 200, 255, 0.12);
+        }
+
+        .popup-node-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .popup-node-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+            flex: 1;
+        }
+
+        .popup-close {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1.1rem;
+            cursor: pointer;
+            line-height: 1;
+            padding: 2px 5px;
+            border-radius: 5px;
+            transition: color 0.15s;
+        }
+
+        .popup-close:hover {
+            color: var(--danger);
+        }
+
+        .popup-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(0, 200, 255, 0.08);
+        }
+
+        .stat-box {
+            background: rgba(0, 200, 255, 0.05);
+            border: 1px solid rgba(0, 200, 255, 0.1);
+            border-radius: 9px;
+            padding: 8px 10px;
+        }
+
+        .stat-box .s-label {
+            font-size: 0.68rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .stat-box .s-val {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-top: 2px;
+        }
+
+        .popup-fields {
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-bottom: 1px solid rgba(0, 200, 255, 0.08);
+        }
+
+        .popup-fields label {
+            font-size: 0.72rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin-bottom: 2px;
+            display: block;
+        }
+
+        .popup-fields input[type="text"] {
+            width: 100%;
+            background: rgba(0, 200, 255, 0.05);
+            border: 1px solid rgba(0, 200, 255, 0.15);
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 0.84rem;
+            color: var(--text);
+            outline: none;
+            font-family: 'Inter', monospace;
+            transition: border 0.2s;
+        }
+
+        .popup-fields input[type="text"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(0, 200, 255, 0.1);
+        }
+
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .color-row input[type="color"] {
+            width: 36px;
+            height: 36px;
+            border: 1px solid rgba(0, 200, 255, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            background: none;
+            padding: 2px;
+        }
+
+        .color-swatches {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .swatch {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+
+        .swatch:hover {
+            transform: scale(1.2);
+        }
+
+        .swatch.selected {
+            border-color: #fff;
+        }
+
+        .popup-actions {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+        }
+
+        .act-btn {
+            flex: 1;
+            padding: 8px 6px;
+            border-radius: 9px;
+            font-size: 0.78rem;
+            font-family: 'Inter', monospace;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid;
+            transition: all 0.2s;
+        }
+
+        .act-btn.primary {
+            background: rgba(0, 200, 255, 0.12);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .act-btn.primary:hover {
+            background: rgba(0, 200, 255, 0.25);
+        }
+
+        .act-btn.danger {
+            background: rgba(255, 68, 85, 0.08);
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        .act-btn.danger:hover {
+            background: rgba(255, 68, 85, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <span class="brand">AR Hand Flow</span>
+        <a href="/">✏️ Canvas</a>
+        <a href="/graph.html" class="active">🌐 Graph Explorer</a>
+        <div class="gesture-hint">
+            <div class="hint-item"><span class="icon">✊</span><span class="label">Fist = Zoom Out</span></div>
+            <div class="hint-item"><span class="icon">🖐️</span><span class="label">Open Palm = Zoom In</span></div>
+            <div class="hint-item"><span class="icon">☝️</span><span class="label">Index Sweep = Rotate</span></div>
+        </div>
+    </div>
+
+    <div class="main">
+        <!-- Graph Canvas -->
+        <div id="graph-panel">
+            <canvas id="graph-canvas"></canvas>
+
+            <!-- Floating Node Selection Popup -->
+            <div id="node-popup">
+                <div class="popup-header">
+                    <div class="popup-node-dot" id="popup-dot"></div>
+                    <div class="popup-node-name" id="popup-name">NODE</div>
+                    <button class="popup-close" id="popup-close-btn">✕</button>
+                </div>
+                <div class="popup-stats">
+                    <div class="stat-box">
+                        <div class="s-label">Depth</div>
+                        <div class="s-val" id="popup-depth">—</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="s-label">Children</div>
+                        <div class="s-val" id="popup-children">—</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="s-label">Node ID</div>
+                        <div class="s-val" id="popup-id">—</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="s-label">Value</div>
+                        <div class="s-val" id="popup-value-stat">—</div>
+                    </div>
+                </div>
+                <div class="popup-fields">
+                    <div>
+                        <label>Label</label>
+                        <input type="text" id="popup-label-input" placeholder="Node label..." />
+                    </div>
+                    <div>
+                        <label>Value / Data</label>
+                        <input type="text" id="popup-value-input" placeholder="Data value..." />
+                    </div>
+                    <div>
+                        <label>Color</label>
+                        <div class="color-row">
+                            <input type="color" id="popup-color-input" value="#00c8ff" />
+                            <div class="color-swatches" id="color-swatches">
+                                <div class="swatch" style="background:#00c8ff" data-color="#00c8ff"></div>
+                                <div class="swatch" style="background:#7b2fff" data-color="#7b2fff"></div>
+                                <div class="swatch" style="background:#00ff9a" data-color="#00ff9a"></div>
+                                <div class="swatch" style="background:#ff4455" data-color="#ff4455"></div>
+                                <div class="swatch" style="background:#ffcc00" data-color="#ffcc00"></div>
+                                <div class="swatch" style="background:#ff6600" data-color="#ff6600"></div>
+                                <div class="swatch" style="background:#ff00ff" data-color="#ff00ff"></div>
+                                <div class="swatch" style="background:#ffffff" data-color="#ffffff"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="popup-actions">
+                    <button class="act-btn primary" id="popup-add-child">＋ Add Child</button>
+                    <button class="act-btn danger" id="popup-delete-btn">✕ Delete</button>
+                </div>
+            </div>
+
+            <div class="node-editor">
+                <h4>Node Editor</h4>
+                <div id="selected-label">Click a node to select</div>
+            </div>
+        </div>
+
+        <!-- Camera Panel -->
+        <div id="cam-panel">
+            <div class="cam-header">
+                <div class="cam-dot" id="cam-dot"></div>
+                Hand Tracker
+            </div>
+            <div id="cam-view">
+                <video id="webcam" autoplay playsinline></video>
+                <canvas id="cam-canvas"></canvas>
+            </div>
+            <div class="gesture-status">
+                <div class="g-title">Live Gesture</div>
+                <div class="gesture-row">
+                    <span class="g-name">Mode</span>
+                    <span class="g-val" id="g-mode">—</span>
+                </div>
+                <div class="gesture-row">
+                    <span class="g-name">Zoom</span>
+                    <span class="g-val" id="g-zoom">1.00×</span>
+                </div>
+                <div class="gesture-row">
+                    <span class="g-name">Rotation</span>
+                    <span class="g-val" id="g-rot">0°</span>
+                </div>
+                <div class="gesture-row">
+                    <span class="g-name">Hand Detected</span>
+                    <span class="g-val" id="g-hand">No</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./graph.js"></script>
+</body>
+
+</html>
